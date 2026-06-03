@@ -67,7 +67,7 @@ export default function StudentsPage() {
     setEditing(null)
     setForm({
       firstName: '', lastName: '', email: '', password: 'student123',
-      classId: '', rollNo: '', admissionNo: '', fatherName: '', motherName: '',
+      classId: user.role === 'teacher' ? String(user.classTeacherOf) : '', rollNo: '', admissionNo: '', fatherName: '', motherName: '',
       parentPhone: '', parentEmail: '', address: '', dateOfBirth: '', gender: ''
     })
     setModalOpen(true)
@@ -101,7 +101,7 @@ export default function StudentsPage() {
     const name = `${form.firstName} ${form.lastName}`.trim()
     const payload = {
       name, email: form.email, password: form.password,
-      class_id: form.classId ? parseInt(form.classId) : null,
+      class_id: user.role === 'teacher' ? user.classTeacherOf : (form.classId ? parseInt(form.classId) : null),
       roll_no: form.rollNo || null, admission_no: form.admissionNo || null,
       father_name: form.fatherName || null, mother_name: form.motherName || null,
       parent_phone: form.parentPhone || null, parent_email: form.parentEmail || null,
@@ -144,7 +144,8 @@ export default function StudentsPage() {
     return matchSearch && matchClass
   })
 
-  const isEditable = user.role === 'admin' || user.role === 'teacher'
+  const canCreate = user.role === 'admin' || (user.role === 'teacher' && user.classTeacherOf)
+  const canEditStudent = (s) => user.role === 'admin' || (user.role === 'teacher' && s.class_id === user.classTeacherOf)
 
   return (
     <>
@@ -156,7 +157,7 @@ export default function StudentsPage() {
             <h2>Students</h2>
             <p>Manage student records ({students.length} total)</p>
           </div>
-          {isEditable && (
+          {canCreate && (
             <button className="btn btn-primary" onClick={openAdd}><Plus size={16} /> Add Student</button>
           )}
         </div>
@@ -203,10 +204,12 @@ export default function StudentsPage() {
                     <td>{s.gender || '-'}</td>
                     {isEditable && (
                       <td>
+                        {canEditStudent(s) && (
                         <div className="table-actions">
                           <button className="btn btn-ghost btn-sm" onClick={() => openEdit(s)}><Pencil size={14} /></button>
                           <button className="btn btn-ghost btn-sm" onClick={() => requestDelete(s)}><Trash2 size={14} /></button>
                         </div>
+                        )}
                       </td>
                     )}
                   </tr>
@@ -254,7 +257,7 @@ export default function StudentsPage() {
         <div className="form-row">
           <div className="form-group">
             <label className="form-label">Class</label>
-            <select className="form-select" value={form.classId} onChange={e => setForm({ ...form, classId: e.target.value })}>
+            <select className="form-select" value={form.classId} onChange={e => setForm({ ...form, classId: e.target.value })} disabled={user.role === 'teacher'}>
               <option value="">Select Class</option>
               {classes.map(c => <option key={c.id} value={c.id}>{c.class_name} - {c.section}</option>)}
             </select>

@@ -22,7 +22,13 @@ export default function AttendancePage() {
 
   const loadClasses = async () => {
     const { data } = await supabase.from('classes').select('*').order('class_name')
-    setClasses(data || [])
+    if (user.role === 'teacher') {
+      const myClass = data?.filter(c => c.id === user.classTeacherOf) || []
+      setClasses(myClass)
+      if (myClass.length > 0) setSelectedClass(myClass[0].id)
+    } else {
+      setClasses(data || [])
+    }
   }
 
   const loadAttendance = async () => {

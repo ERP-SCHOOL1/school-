@@ -44,6 +44,10 @@ export function AuthProvider({ children }) {
         // Fetch subjects using the actual schema tables instead of the dummy table
         const { data: classes } = await supabase.from('subject_teachers').select('class_id').eq('teacher_id', userId)
         extraData.subjectClasses = classes ? [...new Set(classes.map(c => c.class_id))] : []
+        
+        // Fetch class teacher assignment
+        const { data: ct } = await supabase.from('class_teachers').select('class_id').eq('teacher_id', userId).maybeSingle()
+        if (ct) extraData.classTeacherOf = ct.class_id
       }
       
       setUser({ ...userData, ...extraData })

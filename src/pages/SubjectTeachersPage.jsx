@@ -59,7 +59,7 @@ export default function SubjectTeachersPage() {
     if (!validateForm()) return
 
     const { error: err } = await supabase.from('subject_teachers').upsert({
-      class_id: parseInt(form.classId),
+      class_id: user.role === 'teacher' ? user.classTeacherOf : parseInt(form.classId),
       teacher_id: parseInt(form.teacherId),
       subject_name: form.subjectName
     }, { onConflict: 'class_id,subject_name' })
@@ -91,6 +91,9 @@ export default function SubjectTeachersPage() {
     ? assignments.filter(a => String(a.class_id) === filterClass)
     : assignments
 
+  const canCreate = user.role === 'admin' || user.role === 'super_admin' || (user.role === 'teacher' && user.classTeacherOf)
+  const canEditAssignment = (a) => user.role === 'admin' || user.role === 'super_admin' || (user.role === 'teacher' && a.class_id === user.classTeacherOf)
+
   return (
     <>
       <Header title="Subject Assignment" />
@@ -101,9 +104,9 @@ export default function SubjectTeachersPage() {
             <h2>Subject-Teacher Assignment</h2>
             <p>Assign teachers to subjects for each class ({assignments.length} assignments)</p>
           </div>
-          {(user.role === 'admin' || user.role === 'super_admin' || user.role === 'teacher') && (
+          {canCreate && (
             <button className="btn btn-primary" onClick={() => {
-              setForm({ classId: '', teacherId: '', subjectName: '' })
+              setForm({ classId: user.role === 'teacher' ? String(user.classTeacherOf) : '', teacherId: '', subjectName: '' })
               setFormErrors({})
               setModalOpen(true)
             }}>
@@ -135,7 +138,7 @@ export default function SubjectTeachersPage() {
                   <th>Class</th>
                   <th>Subject</th>
                   <th>Teacher</th>
-                  {(user.role === 'admin' || user.role === 'super_admin' || user.role === 'teacher') && <th>Actions</th>}
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -144,13 +147,13 @@ export default function SubjectTeachersPage() {
                     <td>{a.className} {a.section ? `(${a.section})` : ''}</td>
                     <td style={{ fontWeight: 600 }}>{a.subject_name}</td>
                     <td>{a.teacherName}</td>
-                    {(user.role === 'admin' || user.role === 'super_admin' || user.role === 'teacher') && (
-                      <td>
+                    <td>
+                      {canEditAssignment(a) && (
                         <button className="btn btn-ghost btn-sm" onClick={() => requestDelete(a)} title="Remove assignment">
                           <Trash2 size={14} />
                         </button>
-                      </td>
-                    )}
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -171,16 +174,12 @@ export default function SubjectTeachersPage() {
         }
       >
         <div className="form-group">
-          <label className="form-label">Class <span className="required-asterisk">*</span></label>
-          <select
-            className={`form-select ${formErrors.classId ? 'invalid' : ''}`}
-            value={form.classId}
-            onChange={e => { setForm({ ...form, classId: e.target.value }); setFormErrors({ ...formErrors, classId: null }) }}
-          >
+          <label className="form-label">Class</label>
+          <select className="form-select" value={form.classId} onChange={e => setForm({ ...form, classId: e.target.value })} disabled={user.role === 'teacher'}>
             <option value="">Select Class</option>
             {classes.map(c => <option key={c.id} value={c.id}>{c.class_name} {c.section ? `- ${c.section}` : ''}</option>)}
           </select>
-          {formErrors.classId && <div className="form-error-text">{formErrors.classId}</div>}
+          {formErrors.classId && <span className="form-error">{formErrors.classId}</span>}
         </div>
         <div className="form-group">
           <label className="form-label">Subject <span className="required-asterisk">*</span></label>

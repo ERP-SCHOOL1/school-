@@ -30,7 +30,7 @@ export default function SubjectsPage() {
 
   const isAdmin = user?.role === 'admin' || user?.role === 'super_admin'
   const isTeacher = user?.role === 'teacher'
-  const canManage = isAdmin || isTeacher
+  const canManage = isAdmin
 
   useEffect(() => {
     loadSubjects()
