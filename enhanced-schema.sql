@@ -11,14 +11,14 @@ CREATE TYPE payment_method AS ENUM ('cash', 'bank', 'online', 'cheque');
 CREATE TYPE submission_status AS ENUM ('pending', 'submitted', 'graded', 'late');
 
 -- 2. CORE TABLES
-CREATE TABLE schools (
+CREATE TABLE IF NOT EXISTS schools (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   name TEXT NOT NULL,
   address TEXT,
   contact_number TEXT
 );
 
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
   id UUID PRIMARY KEY DEFAULT auth.uid(), -- Link to auth.users in Supabase
   email TEXT NOT NULL UNIQUE,
   role user_role NOT NULL DEFAULT 'student',
@@ -26,7 +26,7 @@ CREATE TABLE users (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE TABLE academic_years (
+CREATE TABLE IF NOT EXISTS academic_years (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   year_name TEXT NOT NULL, 
   start_date DATE NOT NULL,
@@ -34,24 +34,24 @@ CREATE TABLE academic_years (
   is_active BOOLEAN DEFAULT FALSE
 );
 
-CREATE TABLE classes (
+CREATE TABLE IF NOT EXISTS classes (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   class_name TEXT NOT NULL 
 );
 
-CREATE TABLE sections (
+CREATE TABLE IF NOT EXISTS sections (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   section_name TEXT NOT NULL 
 );
 
-CREATE TABLE subjects (
+CREATE TABLE IF NOT EXISTS subjects (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   name TEXT NOT NULL,
   code TEXT
 );
 
 -- Maps which teacher teaches what subject to a specific class/section
-CREATE TABLE class_subject_teacher_mapping (
+CREATE TABLE IF NOT EXISTS class_subject_teacher_mapping (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   class_id UUID REFERENCES classes(id) ON DELETE CASCADE,
   section_id UUID REFERENCES sections(id) ON DELETE CASCADE,
@@ -60,7 +60,7 @@ CREATE TABLE class_subject_teacher_mapping (
   UNIQUE(class_id, section_id, subject_id, teacher_id)
 );
 
-CREATE TABLE students (
+CREATE TABLE IF NOT EXISTS students (
   id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   class_id UUID REFERENCES classes(id) ON DELETE SET NULL,
   section_id UUID REFERENCES sections(id) ON DELETE SET NULL,
@@ -70,21 +70,21 @@ CREATE TABLE students (
   gender TEXT
 );
 
-CREATE TABLE parents (
+CREATE TABLE IF NOT EXISTS parents (
   id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   student_id UUID REFERENCES students(id) ON DELETE CASCADE,
   mobile_number TEXT NOT NULL,
   occupation TEXT
 );
 
-CREATE TABLE teachers (
+CREATE TABLE IF NOT EXISTS teachers (
   id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   qualification TEXT,
   joining_date DATE
 );
 
 -- 3. FEE MANAGEMENT MODULE
-CREATE TABLE fee_structures (
+CREATE TABLE IF NOT EXISTS fee_structures (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   class_id UUID REFERENCES classes(id) ON DELETE CASCADE,
   academic_year_id UUID REFERENCES academic_years(id) ON DELETE CASCADE,
@@ -94,7 +94,7 @@ CREATE TABLE fee_structures (
   late_fee_per_day NUMERIC DEFAULT 0
 );
 
-CREATE TABLE fee_payments (
+CREATE TABLE IF NOT EXISTS fee_payments (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   student_id UUID REFERENCES students(id) ON DELETE CASCADE,
   fee_structure_id UUID REFERENCES fee_structures(id) ON DELETE RESTRICT,
@@ -111,7 +111,7 @@ CREATE TABLE fee_payments (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE TABLE fee_reminders (
+CREATE TABLE IF NOT EXISTS fee_reminders (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   student_id UUID REFERENCES students(id) ON DELETE CASCADE,
   parent_mobile TEXT NOT NULL,
@@ -123,7 +123,7 @@ CREATE TABLE fee_reminders (
 );
 
 -- 4. ASSIGNMENT MODULE
-CREATE TABLE assignments (
+CREATE TABLE IF NOT EXISTS assignments (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   teacher_id UUID REFERENCES users(id) ON DELETE CASCADE,
   subject_id UUID REFERENCES subjects(id) ON DELETE CASCADE,
@@ -138,7 +138,7 @@ CREATE TABLE assignments (
   is_active BOOLEAN DEFAULT TRUE
 );
 
-CREATE TABLE assignment_submissions (
+CREATE TABLE IF NOT EXISTS assignment_submissions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   assignment_id UUID REFERENCES assignments(id) ON DELETE CASCADE,
   student_id UUID REFERENCES students(id) ON DELETE CASCADE,
@@ -152,7 +152,7 @@ CREATE TABLE assignment_submissions (
 );
 
 -- 5. RESULT MANAGEMENT WITH LOCKS
-CREATE TABLE results (
+CREATE TABLE IF NOT EXISTS results (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   student_id UUID REFERENCES students(id) ON DELETE CASCADE,
   subject_id UUID REFERENCES subjects(id) ON DELETE CASCADE,
@@ -169,7 +169,7 @@ CREATE TABLE results (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE TABLE result_locks (
+CREATE TABLE IF NOT EXISTS result_locks (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   class_id UUID REFERENCES classes(id) ON DELETE CASCADE,
   exam_type exam_type,
@@ -181,7 +181,7 @@ CREATE TABLE result_locks (
 );
 
 -- 6. ATTENDANCE & COMMUNICATION
-CREATE TABLE attendance (
+CREATE TABLE IF NOT EXISTS attendance (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   student_id UUID REFERENCES students(id) ON DELETE CASCADE,
   class_id UUID REFERENCES classes(id) ON DELETE CASCADE,
@@ -193,7 +193,7 @@ CREATE TABLE attendance (
   UNIQUE(student_id, date)
 );
 
-CREATE TABLE notifications (
+CREATE TABLE IF NOT EXISTS notifications (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID REFERENCES users(id) ON DELETE CASCADE,
   title TEXT NOT NULL,
@@ -202,7 +202,7 @@ CREATE TABLE notifications (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE TABLE messages (
+CREATE TABLE IF NOT EXISTS messages (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   sender_id UUID REFERENCES users(id) ON DELETE CASCADE,
   receiver_id UUID REFERENCES users(id) ON DELETE CASCADE,

@@ -34,13 +34,14 @@ export default function AssignmentsPage() {
 
   const loadDropdownData = async () => {
     const { data: clsData } = await supabase.from('classes').select('*')
-    const { data: secData } = await supabase.from('sections').select('*')
     const { data: subData } = await supabase.from('subjects').select('*')
     
-    // Combining class and section for dropdown ease
-    const combinedClasses = (clsData || []).flatMap(c => 
-      (secData || []).map(s => ({ id: `${c.id}_${s.id}`, class_id: c.id, section_id: s.id, label: `${c.class_name} - ${s.section_name}` }))
-    )
+    // In the old schema, classes has class_name and section on the same table
+    const combinedClasses = (clsData || []).map(c => ({ 
+      id: c.id, 
+      label: `${c.class_name} - ${c.section || 'General'}` 
+    }))
+    
     setClasses(combinedClasses)
     setSubjects(subData || [])
   }
@@ -49,16 +50,14 @@ export default function AssignmentsPage() {
     setLoading(true)
     let query = supabase.from('assignments').select(`
       *,
-      classes(class_name),
-      sections(section_name),
-      subjects(name),
-      users!assignments_teacher_id_fkey(full_name)
+      classes(class_name, section),
+      teachers(name)
     `).order('created_at', { ascending: false })
 
     if (user.role === 'teacher') {
       query = query.eq('teacher_id', user.id)
     } else if (user.role === 'student') {
-      query = query.eq('class_id', user.class_id).eq('section_id', user.section_id)
+      query = query.eq('class_id', user.class_id)
     }
 
     const { data, error: err } = await query
@@ -82,9 +81,9 @@ export default function AssignmentsPage() {
       setAssignments((data || []).map(a => ({
         ...a,
         className: a.classes?.class_name || '',
-        sectionName: a.sections?.section_name || '',
-        subjectName: a.subjects?.name || '',
-        teacherName: a.users?.full_name || '',
+        sectionName: a.classes?.section || '',
+        subjectName: a.subject_name || '',
+        teacherName: a.teachers?.name || '',
         submission: submissionsMap[a.id] || null
       })))
     }
@@ -92,16 +91,17 @@ export default function AssignmentsPage() {
   }
 
   const handleCreate = async () => {
-    const [classId, sectionId] = form.classId.split('_')
+    // Find subject name from ID
+    const selectedSub = subjects.find(s => String(s.id) === String(form.subjectId))
+
     const payload = {
       teacher_id: user.id,
       title: form.title,
       description: form.description,
-      class_id: classId,
-      section_id: sectionId,
-      subject_id: form.subjectId,
+      class_id: form.classId,
+      subject_name: selectedSub ? selectedSub.subject_name : '',
       due_date: new Date(form.dueDate).toISOString(),
-      total_marks: parseInt(form.totalMarks) || 100
+      max_marks: parseInt(form.totalMarks) || 100
     }
 
     const { error: err } = await supabase.from('assignments').insert([payload])
@@ -178,7 +178,7 @@ export default function AssignmentsPage() {
                       {user.role === 'student' && a.submission && (
                          <span className={`badge ${a.submission.status === 'graded' ? 'badge-success' : 'badge-primary'}`}>
                            {a.submission.status.toUpperCase()}
-                           {a.submission.status === 'graded' && ` (${a.submission.marks_obtained}/${a.total_marks})`}
+                           {a.submission.status === 'graded' && ` (${a.submission.marks_obtained}/${a.max_marks})`}
                          </span>
                       )}
                     </div>
@@ -240,7 +240,7 @@ export default function AssignmentsPage() {
             <label className="form-label">Subject</label>
             <select className="form-select" value={form.subjectId} onChange={e => setForm({ ...form, subjectId: e.target.value })}>
               <option value="">Select Subject</option>
-              {subjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+              {subjects.map(s => <option key={s.id} value={s.id}>{s.subject_name}</option>)}
             </select>
           </div>
         </div>
